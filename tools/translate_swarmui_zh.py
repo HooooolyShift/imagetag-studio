@@ -27,7 +27,8 @@ import urllib.request
 from pathlib import Path
 
 OLLAMA = "http://127.0.0.1:11434/api/chat"
-DEFAULT_ZH = Path(r"E:\SwarmUI\languages\zh.json")
+# SwarmUI 已于 2026-10-09 停用并挪到 retired 目录（可选组件才用得到这个脚本）
+DEFAULT_ZH = Path(r"E:\SwarmUI_retired_20261009\languages\zh.json")
 
 SYSTEM = (
     "你是 Stable Diffusion / AI 绘图软件界面的本地化译者。把用户给的英文界面文本翻译成简体中文。"

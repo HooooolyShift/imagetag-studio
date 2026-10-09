@@ -16,7 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "app" / "booru_zh"
-OUT_DIR = Path(r"E:\SwarmUI\Data\Autocompletions")
+# SwarmUI 已于 2026-10-09 停用并挪到 retired 目录（可选组件才用得到这个脚本）
+OUT_DIR = Path(r"E:\SwarmUI_retired_20261009\Data\Autocompletions")
 
 
 def rows_from(name: str):
