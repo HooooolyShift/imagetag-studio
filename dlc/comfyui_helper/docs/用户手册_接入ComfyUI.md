@@ -180,6 +180,8 @@ python scripts\fetch_anima.py          # 一次性下 Anima 三件套（模型 +
 - **工作流模板**：`workflows/anima_aesthetic.api.json` 是 Anima 的 API 工作流（占位符 `{{...}}` 由程序替换）；
   `workflows/presets.json` 是我们实测固化的参数集（含双人防克隆预设）。
 - **想用浏览器版**：`swarmui_component/` 里保留了 SwarmUI 中文化补丁与扩展源码，属于可选组件，主界面不需要它。
+  2026-10-09 起 **SwarmUI 不再开机自启、桌面图标也已删除**；偶尔要用就手动跑 `E:\SwarmUI\start-sd.cmd`（会拉起 ComfyUI + SwarmUI 并打开页面）。
+  ComfyUI(8188) 与 Ollama(11434) 仍由登录自启任务 `ImageTagComfyAutoStart` 负责拉起，DLC 原生窗口照常用。
 
 ---
 

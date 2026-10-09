@@ -167,6 +167,15 @@ Start-ScheduledTask -TaskName "ImageTagSplashBatch"     # 用完可 Unregister-S
 
 ## 八、SwarmUI 图形壳（2026-10-07 新增，给用户"少调参"的出图/改图界面）
 
+> **2026-10-09 状态：浏览器端（SwarmUI）已停用为"可选组件"** —— 用户要求
+> **关掉它的开机自启、删掉桌面图标**（主界面已改成 DLC 原生窗口，不再需要浏览器页面）。
+> 具体动作：① 桌面 `图片标签工坊 生图台.lnk` 已删（走回收站，可恢复）；
+> ② 自启任务 `ImageTagSwarmAutoStart` 已注销，改为 **`ImageTagComfyAutoStart`**（登录时只静默拉起
+> **Ollama(11434) + ComfyUI(8188)**，脚本仍是 `E:\SwarmUI\autostart-services.ps1`，已去掉 SwarmUI 段）；
+> ③ SwarmUI **本体保留**在 `E:\SwarmUI`（要临时用就双击 `E:\SwarmUI\start-sd.cmd`，它会开 8188 + 7801 并打开页面）；
+> ④ 早期写坏的 `E:\SwarmUI\开机静默启动.cmd` 已移进 `E:\SwarmUI\_backup_desktop\`。
+> 实测自启任务跑完后：11434 ✅、8188 ✅、**7801 ❌（不再自动起 SwarmUI）**。
+
 > 用户反馈：ComfyUI 原界面参数太多、不方便。按"先找开源壳，没有再自建"的指示，
 > 选定 **SwarmUI**（MIT，活跃，本质是 ComfyUI 的前端壳），已装好并接到本机 ComfyUI。
 
