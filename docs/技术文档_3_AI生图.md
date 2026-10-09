@@ -421,3 +421,30 @@ Start-ScheduledTask -TaskName "ImageTagSplashBatch"     # 用完可 Unregister-S
 实测：80 步任务在 6.0 秒点取消 → **6.3 秒**收干净，ComfyUI `/queue` 的 running/pending 都归 0，
 未提交的队列项一张都没发，状态栏显示"已取消：已出 0 张，队列剩余 3 个（可再点开始继续）"，且不弹失败框。
 
+### 8.12 专项出图：工业电力风"鸟居当输电塔"三视图（2026-10-09，用户需求）
+
+- **需求**：生成几张"日式鸟居当输电塔用"的**三视图**参考图，缺模型自己下。
+- **新工具**：`tools/gen_torii_views.py`（可重复跑、已存在的跳过；支持第 5/6 个参数传 LoRA 名与强度；
+  产物默认 `outputs\torii_views\`，该目录已加入 `.gitignore`）。参数：WAI-illustrious-SDXL-v17、
+  1216×832、60 步、CFG 5.5、dpmpp_2m/karras（沿用固化参数）。
+- **提示词踩坑（重要）**：
+  1. 正向写 `shrine gate` 会把画面带成**神社建筑群**（神殿、红塔、台阶），第一轮 8 张基本都跑偏；
+     改成**只留 `(torii:1.35)`** + 结构词（`two tall steel pillars, top horizontal beam, steel frame,
+     truss, lattice, cross bracing, rivets, transmission tower, power lines, cables, utility pole,
+     electricity, industrial`），并把 `shrine/temple/pagoda/building/roof/stairs/wall/castle/lantern`
+     全写进负向，第二轮立刻就对了。
+  2. 词表里**没有** `technical drawing / insulator / exploded view`，用 `schematic / diagram /
+     utility pole / power lines` 代替。
+- **下载的模型**：`models\loras\blueprints_style_SDXL.safetensors`（22.3 MB，HF
+  `SuperGera228/blueprints_style_LoRA`，SDXL/diffusers 格式，ComfyUI 直接认）——加了它之后
+  "工程图纸/详图/剖面"的味道明显更正（第三轮 v3_*）。
+  **注意**：Civitai 上的 LoRA 现在**匿名下载会被重定向到登录页**（拿到的是 10 KB HTML），
+  必须先取到 API key；本次改用 HF 镜像解决。`fetch_model.py` 下完**务必看文件头**（真模型头几个字节不是 `<!doctyp`）。
+- **成品**（共 24 张，`outputs\torii_views\`）：
+  - 第一轮 8 张（跑偏，作反例保留）：`blueprint_*`、`lineart_white_*`、`render_color_*`；
+  - 第二轮 10 张（主题对了）：`v2_blueprint_3view_*`（蓝图多视图）、`v2_blueprint_isometric_*`（蓝钢桁架鸟居）、
+    `v2_lineart_3view_*`（线稿三视图带尺寸）、`v2_render_day_*`（农田蓝天）、`v2_render_sunset_*`（夕阳电线丛林）；
+  - 第三轮 6 张（加蓝图 LoRA）：`v3_lora_orthographic_*`（严格正/侧/俯线框+轴测）、
+    `v3_lora_blueprint_*`（工程图纸+剖面）、`v3_lora_colored_*`（彩色多视图+场景）。
+  - 精选总表：`outputs\torii_views\精选_鸟居输电塔三视图.jpg`；每轮各有一张 `_contact_sheet*.jpg`。
+
