@@ -448,3 +448,26 @@ Start-ScheduledTask -TaskName "ImageTagSplashBatch"     # 用完可 Unregister-S
     `v3_lora_blueprint_*`（工程图纸+剖面）、`v3_lora_colored_*`（彩色多视图+场景）。
   - 精选总表：`outputs\torii_views\精选_鸟居输电塔三视图.jpg`；每轮各有一张 `_contact_sheet*.jpg`。
 
+### 8.13 专项出图：夕阳航拍森林（2026-10-10，用户需求 + 三次修正）
+
+- **最终要求**（用户逐步修正后）：① **照片风**（不要插画）；② **航拍风格的高空斜向下俯视**（不是地面平视）；
+  ③ **绿色为主、只带一点橙**（前几轮整张都橙）；④ 夕阳、光从右边来；⑤ 方形。
+- **教训 1：写实题材必须换写实底模**。WAI/NoobAI 是二次元模型，怎么调提示词都出不了照片感；
+  改用 **`sdXL_v10.safetensors`（SDXL 1.0 base）** 后立刻就是航拍照片的样子。
+  另外为更好效果在下 **RealVisXL V5.0**（HF `SG161222/RealVisXL_V5.0`，6.9 GB fp16）。
+- **教训 2：照片风要写"摄影散文"，不要堆 danbooru tag**。现在模板是：
+  `aerial drone photograph taken from high altitude, oblique downward view about 45 degrees, vast dense green
+  forest, lush green tree canopy, only a few warm orange highlights, golden hour sunset light coming from the
+  right side, warm rim light on the right edges, long shadows stretching to the left, atmospheric haze,
+  photorealistic, professional landscape photography, 35mm, natural colors…`，
+  负向把 `illustration, anime, cartoon, painting, digital art, 3d render, cgi, flat color, cel shading` +
+  `orange filter, sepia, monochrome orange`（压橙色）+ `ground level, eye level, from below`（压平视）全写上。
+- **教训 3："光从右边来"没有对应 tag**，只能靠英文方位短语 + 负向压"居中/左侧光"；实测仍有一半的图太阳会跑到中间，
+  想稳就得靠多出几张挑（或用 ControlNet/局部重绘把太阳挪到右边）。
+- **新工具**：`tools\gen_forest_aerial.py`（方形 1024、40 步、CFG 5.0、dpmpp_2m/karras，多场景 × 多种子，可重跑跳过已存在）、
+  `tools\gen_after_realvis.py`（计划任务链：等 RealVisXL 下完 → 自动用它再出一套，落在 `outputs\forest_aerial_realvis\`）。
+- **首测成品（sdXL_v10，8 张，`outputs\forest_aerial_sdxlbase\`）**：`ph_canopy_01/02`（几乎垂直俯视树冠）、
+  `ph_valley_01/02`（河谷航拍）、`ph_mountain_01`（层叠山脊）、`ph_lake_01`（森林湖）、`ph_mist_01`（晨雾+右来光）、
+  `ph_road_01`（穿林小路俯视）；预览 `_预览.jpg`。整体已是"航拍照片、绿为主、黄金时刻"。
+  （更早的插画版 8 张方形图保留在 `outputs\forest_sunset\`，宽幅/竖版挪到该目录 `_非方形_仅供参考\`。）
+
