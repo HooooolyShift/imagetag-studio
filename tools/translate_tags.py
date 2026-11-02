@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 DICT = HERE / "app" / "tag_zh_dict.json"
 ASK = Path(r"D:\LocalAI\ask.py")
-PY = Path(r"D:\Anaconda\python.exe")
+PY = Path(r"D:\Tools\Anaconda3\python.exe")
 CSV = HERE / "models" / "wd-swinv2-tagger-v3" / "selected_tags.csv"
 TMP = HERE / "build" / "trans"
 MODEL = os.environ.get("IMGTAG_TRANSLATE_MODEL", "qwen2.5-3b")   # 3B 更快；设空字符串用默认 8B

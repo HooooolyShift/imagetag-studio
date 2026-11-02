@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CKPT = Path(r"E:\ComfyUI\ComfyUI-aki-v1.5\ComfyUI-aki-v1.5\models\checkpoints\RealVisXL_V5.0_fp16.safetensors")
+CKPT = Path(r"E:\ComfyUI\ComfyUI-aki-v3.2\ComfyUI\models\checkpoints\RealVisXL_V5.0_fp16.safetensors")
 MIN_BYTES = int(6.5 * 1024 ** 3)
 OUT = ROOT / "outputs" / "forest_aerial_realvis"
 

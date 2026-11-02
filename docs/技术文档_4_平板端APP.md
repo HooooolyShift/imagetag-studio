@@ -249,7 +249,7 @@ PC 端已把发现协议做出来（`app/devices.py`，UDP 47823 广播 + 配对
 （PC 端直接 import `app.naming` / `app.tag_i18n` 当真值，本端在浏览器里跑 JS 实现，逐条比）。
 
 ```
-D:\Anaconda\python.exe tools\rules-parity.py --url http://127.0.0.1:5173/
+D:\Tools\Anaconda3\python.exe tools\rules-parity.py --url http://127.0.0.1:5173/
 → 对拍样例：文件名 12 · 分级 27 · 中文名 34      VERDICT: PASS（两端规则逐条一致）
 ```
 

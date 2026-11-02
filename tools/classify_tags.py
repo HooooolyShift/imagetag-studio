@@ -18,7 +18,7 @@ from app.store import Store            # noqa: E402
 from app import categories as _cats    # noqa: E402
 
 ASK = Path(r"D:\LocalAI\ask.py")
-PY = Path(r"D:\Anaconda\python.exe")
+PY = Path(r"D:\Tools\Anaconda3\python.exe")
 MODEL = os.environ.get("IMGTAG_CLASSIFY_MODEL", "qwen2.5-3b")
 TMP = HERE / "build" / "classify"
 

@@ -41,7 +41,7 @@
   },
   "config_schema": [
     { "key": "comfyui_path", "type": "path", "required": true, "label": "ComfyUI 安装目录",
-      "hint": "例如 E:\\ComfyUI\\ComfyUI-aki-v1.5\\ComfyUI-aki-v1.5" },
+      "hint": "例如 E:\\ComfyUI\\ComfyUI-aki-v3.2\\ComfyUI" },
     { "key": "comfyui_url", "type": "string", "required": true, "default": "http://127.0.0.1:8188", "label": "ComfyUI API 地址" },
     { "key": "output_dir", "type": "path", "required": true, "label": "生图输出路径",
       "hint": "用户可指定；默认建议 <用户图片目录>\\ImageTagStudio_AI" },

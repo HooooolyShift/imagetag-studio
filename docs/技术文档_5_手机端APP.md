@@ -296,7 +296,7 @@ imagetag-mobile-<yyyymmdd>.zip
 **验证方式（都是可复跑的脚本，别凭印象）**：
 - `node tools\check-rules.mjs` → 与 PC 端 Python 对拍：**72 个真实文件名 + 15 条分级 + 词典/还原，全部一致**。
 - `node tools\syntax-check.mjs` → 12 个模块加载正常。
-- `D:\Anaconda\python.exe tools\shot.py --url http://127.0.0.1:4273/ --out shots` →
+- `D:\Tools\Anaconda3\envs\py312-compat\python.exe tools\shot.py --url http://127.0.0.1:4273/ --out shots` →
   三种手机尺寸（360/412/480）控制台 0 报错、无横向溢出、缩略图真的解码、图谱真的画出来、设置页有统计行。
 
 **已知待办（下一步从这继续）**：

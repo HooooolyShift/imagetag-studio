@@ -5,7 +5,7 @@
 param(
     [ValidateSet("all", "env", "deps", "torch", "models")][string]$Step = "all",
     [string]$EnvName = "imtag",
-    [string]$CondaRoot = "D:\Anaconda"
+    [string]$CondaRoot = "D:\Tools\Anaconda3"
 )
 
 $ErrorActionPreference = "Stop"

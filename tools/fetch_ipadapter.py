@@ -20,7 +20,7 @@ BASE = "https://hf-mirror.com/h94/IP-Adapter/resolve/main"
 
 
 def main() -> int:
-    comfy = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(r"E:\ComfyUI\ComfyUI-aki-v1.5\ComfyUI-aki-v1.5")
+    comfy = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(r"E:\ComfyUI\ComfyUI-aki-v3.2\ComfyUI")
     models = comfy / "models"
     jobs = [
         (f"{BASE}/sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors",

@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_model import download  # noqa: E402
 
-COMFY = Path(r"E:\ComfyUI\ComfyUI-aki-v1.5\ComfyUI-aki-v1.5\models")
+COMFY = Path(r"E:\ComfyUI\ComfyUI-aki-v3.2\ComfyUI\models")
 BASE = "https://hf-mirror.com/circlestone-labs/Anima/resolve/main/split_files"
 
 

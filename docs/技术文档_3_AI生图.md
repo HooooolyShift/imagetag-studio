@@ -6,7 +6,7 @@
 
 ## 一、环境
 
-- ComfyUI（秋叶整合包）：`E:\ComfyUI\ComfyUI-aki-v1.5\ComfyUI-aki-v1.5`
+- ComfyUI（秋叶整合包）：`E:\ComfyUI\ComfyUI-aki-v3.2\ComfyUI`
   - 2026-10-06 已升级到官方最新（实测 **0.39.0**，commit `7a5dad69`）
   - 依赖补装：blake3 / comfy-aimdo / comfy-kitchen / comfyui-frontend-package 1.53.10
   - **torch 2.5.1+cu124 → 2.11.0+cu128**，xformers 0.0.35（新版 ComfyUI 要求新 torch，否则起不来）
@@ -33,7 +33,7 @@
 ### 怎么加新底模（`tools\fetch_model.py`）
 
 ```powershell
-python tools\fetch_model.py <URL> "E:\ComfyUI\ComfyUI-aki-v1.5\ComfyUI-aki-v1.5\models\checkpoints\<文件名>.safetensors" [--sha256 <值>]
+python tools\fetch_model.py <URL> "E:\ComfyUI\ComfyUI-aki-v3.2\ComfyUI\models\checkpoints\<文件名>.safetensors" [--sha256 <值>]
 ```
 
 - **本机直连 civitai.com 不通**（curl 报 connect timeout），必须走系统代理 `http://127.0.0.1:29758`
@@ -119,7 +119,7 @@ Start-ScheduledTask -TaskName "ImageTagSplashBatch"     # 用完可 Unregister-S
   新增 **WAI-illustrious-SDXL v17**（Civitai 模型页 id `827184`，
   下载 URL `https://civitai.com/api/download/models/2883731?fileId=2763986`，
   文件名 `WAI-illustrious-SDXL-v17.safetensors`，6.46 GiB / 6938040682 字节，fp16、base Illustrious），
-  落在 `E:\ComfyUI\ComfyUI-aki-v1.5\ComfyUI-aki-v1.5\models\checkpoints\`。
+  落在 `E:\ComfyUI\ComfyUI-aki-v3.2\ComfyUI\models\checkpoints\`。
   完整性已核对：字节数与 API 的 `sizeKB*1024` 一致，`SHA256=F116B0C78FF441467B0CDC8F1936E1ED18EA31E9997C7B132B1B8DB533F0BD04`
   与官方一致；safetensors 头可解析（2515 个张量，`conditioner` / `first_stage_model` / `model.diffusion_model` 齐全）。
   新增工具 `tools\fetch_model.py`（带断点续传、自动走系统代理，详见上文"怎么加新底模"）。
@@ -187,7 +187,7 @@ Start-ScheduledTask -TaskName "ImageTagSplashBatch"     # 用完可 Unregister-S
   官方提示**将来会要求 .NET 10 SDK**，到时再装）。
 - **接后端**：`Data/Backends.fds` → `comfyui_api`，`Address: http://127.0.0.1:8188`
   （即我们自己管的那个 ComfyUI，不用 SwarmUI 再装一份；批量脚本与我这边共用同一后端）。
-- **模型路径**：`Data/Settings.fds` → `Paths.ModelRoot = E:\ComfyUI\ComfyUI-aki-v1.5\ComfyUI-aki-v1.5\models`，
+- **模型路径**：`Data/Settings.fds` → `Paths.ModelRoot = E:\ComfyUI\ComfyUI-aki-v3.2\ComfyUI\models`，
   子目录 `checkpoints` / `loras` / `vae` / `embeddings` / `controlnet` / `clip_vision` 沿用 ComfyUI 的命名，
   **不复制模型**。实测 `/API/ListModels` 已列出 16 个底模（含 NoobAI-XL v1.1、WAI-illustrious v17）。
 - **界面语言/安装状态**：`DefaultUser.Language = zh`（默认中文）；`IsInstalled = true`、

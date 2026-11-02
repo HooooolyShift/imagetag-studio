@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-COMFY = Path(r"E:\ComfyUI\ComfyUI-aki-v1.5\ComfyUI-aki-v1.5")
+COMFY = Path(r"E:\ComfyUI\ComfyUI-aki-v3.2\ComfyUI")
 HOST = "http://127.0.0.1:8188"
 
 import gen_splash  # noqa: E402

@@ -18,7 +18,7 @@ PROJECT = Path(r"E:\文档\ChatGPT\图片标签分类")
 OUT = PROJECT / "promo" / "v15_shots"
 
 MOBILE = Path(r"E:\文档\ChatGPT\图片标签工坊_移动端\shots")
-COMFY = Path(r"E:\ComfyUI\ComfyUI-aki-v1.5\ComfyUI-aki-v1.5\output")
+COMFY = Path(r"E:\ComfyUI\ComfyUI-aki-v3.2\ComfyUI\output")
 SPLASH = Path(r"K:\ImageTagStudio\开屏图（14张）")
 
 # 平板/手机截图挑选表：源相对路径 -> 目标名（这些是验收过的真机界面）

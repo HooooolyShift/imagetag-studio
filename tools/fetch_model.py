@@ -5,7 +5,7 @@
 
 例：
     python tools\\fetch_model.py "https://civitai.com/api/download/models/2883731?fileId=2763986" ^
-        "E:\\ComfyUI\\ComfyUI-aki-v1.5\\ComfyUI-aki-v1.5\\models\\checkpoints\\WAI-illustrious-SDXL-v17.safetensors"
+        "E:\\ComfyUI\\ComfyUI-aki-v3.2\\ComfyUI\\models\\checkpoints\\WAI-illustrious-SDXL-v17.safetensors"
 
 为什么自己写这个小工具（2026-10-07 实测）：
   · 本机**直连 civitai.com 不通**（curl 报 connect timeout），但系统代理可用

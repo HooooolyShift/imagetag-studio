@@ -53,7 +53,7 @@ curl -s http://127.0.0.1:8199/health
 curl -s -X POST http://127.0.0.1:8199/prompt -H "Content-Type: application/json" -d '{\"text\":\"初音未来海边微笑\",\"mode\":\"prompt\"}'
 
 # 3) 下载模型（示例：WAI-illustrious，断点续传）
-python scripts\fetch_model.py "<url>" "E:\ComfyUI\ComfyUI-aki-v1.5\ComfyUI-aki-v1.5\models\checkpoints\WAI-illustrious-SDXL-v17.safetensors"
+python scripts\fetch_model.py "<url>" "E:\ComfyUI\ComfyUI-aki-v3.2\ComfyUI\models\checkpoints\WAI-illustrious-SDXL-v17.safetensors"
 python scripts\fetch_anima.py            # Anima 三件套
 ```
 
