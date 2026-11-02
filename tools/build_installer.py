@@ -158,7 +158,9 @@ def build_installer_exe() -> None:
     # Conda 的 Tcl/Tk DLL 位于 Library/bin，PyInstaller 的通用依赖扫描有时只
     # 找到数据文件而找不到这两个动态库，最终会再次出现“脚本未处理异常”。显式
     # 放进单文件根目录，保证目标机不依赖开发机 conda 环境。
-    for dll_name in ("tcl86t.dll", "tk86t.dll", "zlib.dll", "ffi.dll"):
+    # Python 3.12 的 _ctypes.pyd 实际依赖 ffi-8.dll（不是 ffi.dll）；两者都带上，
+    # 少一个就会在启动时 ImportError: DLL load failed while importing _ctypes。
+    for dll_name in ("tcl86t.dll", "tk86t.dll", "zlib.dll", "ffi.dll", "ffi-8.dll"):
         candidates = (
             Path(sys.prefix) / "Library" / "bin" / dll_name,
             Path(sys.prefix) / "DLLs" / dll_name,
