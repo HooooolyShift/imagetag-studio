@@ -24,7 +24,6 @@
 | 模型清单 | `models.json` | 文件名/来源/体积/SHA256/目标目录；**模型不进包**，按需下载 |
 | 下载与批量出图 | `scripts/` | `fetch_model.py`（断点续传，走系统代理）、`gen_splash.py`（批量出图）、`batch_gen.py`（可断点重跑）、`fetch_anima.py` |
 | 词表 | `wordlists/` | gzip 压缩后 **8.07 MB**（原始 19.21 MB），含项目词典（中文/别名）与 NoobAI/Illustrious/Anima 各自的 tag 表 |
-| （可选组件）SwarmUI 中文化 | `swarmui_component/` | 中文化补丁 + PromptHelper 扩展源码 + 翻译脚本；**主界面不用它，只作备选**。2026-10-09 起**不再开机自启、桌面图标已删**（要临时用就跑 `E:\SwarmUI\start-sd.cmd`） |
 
 > **与主程序的词库分工（2026-10-08 与 PC 端会话约定）**：
 > 中文 ↔ 英文映射、分类、从属、热度**一律以主程序的 `host.lexicon()`（`app/taglex.py`）为准**，
@@ -68,7 +67,6 @@ dlc/comfyui_helper/
   workflows/                  ← ComfyUI API 工作流模板 + 固化预设
   scripts/                    ← 下载 / 批量出图 / 计划任务批量脚本
   wordlists/                  ← 词表（.csv.gz）
-  swarmui_component/          ← 可选：SwarmUI 中文化补丁与扩展源码（默认不装）
 ```
 
 ## 工作流占位符约定

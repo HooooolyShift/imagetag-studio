@@ -61,10 +61,7 @@
     { "id": "wordlists", "name": "danbooru 词表（23.3 万 tag，gzip）", "path": "wordlists", "installed_by_default": true, "size_bytes": 8460000 },
     { "id": "workflows", "name": "工作流模板与固化预设", "path": "workflows", "installed_by_default": true, "size_bytes": 4000 },
     { "id": "scripts", "name": "下载与批量出图脚本", "path": "scripts", "installed_by_default": true, "size_bytes": 32000 },
-    { "id": "models_manifest", "name": "模型清单（不含模型本体）", "path": "models.json", "installed_by_default": true, "size_bytes": 3000 },
-    { "id": "swarmui_component", "name": "（可选）SwarmUI 中文化补丁与扩展", "path": "swarmui_component",
-      "installed_by_default": false, "size_bytes": 25000,
-      "note": "主界面重做后不再需要；只有用户想装 SwarmUI 时才勾选" }
+    { "id": "models_manifest", "name": "模型清单（不含模型本体）", "path": "models.json", "installed_by_default": true, "size_bytes": 3000 }
   ],
   "post_install": [
     "让用户确认 ComfyUI 路径与 API 地址，做一次 GET /system_stats 连通性自检",

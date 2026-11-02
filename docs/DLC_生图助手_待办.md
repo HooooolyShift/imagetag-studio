@@ -24,7 +24,7 @@
 - ✅ `workflows/anima_aesthetic.api.json`（UNETLoader + ModelSamplingAuraFlow + CLIPLoader）+ `workflows/presets.json`
 - ✅ `models.json` 模型清单（SHA256；**模型不进包**，按需下载）
 - ✅ `scripts/`：断点续传下载、批量出图、Anima 三件套
-- ✅ `wordlists/`（gzip 8.07 MB）+ `swarmui_component/`（可选组件，默认不装）
+- ✅ `wordlists/`（gzip 8.07 MB）
 - ✅ 中文映射已改为委托 `host.lexicon()`（`dictionary.py` 的 `attach_lexicon`）
 
 ## 待办（按建议顺序）
@@ -38,7 +38,6 @@
 | 5 | 模型下载/校验入口 | **PC 侧已完成**（见下）；DLC 自己的界面入口待接 | 2h | 宿主已完成 |
 | 6 | 参考图 / 姿势控制 | **PC 侧已完成**（`/api/gen/caps` + `/api/gen/ipadapter` + `/api/gen/controlnet`）；DLC 界面待接 | 5h | 宿主已完成 |
 | 7 | 局部重绘 / 换装 | **PC 侧已完成**（`POST /api/gen/inpaint` + `MaskCanvas`）；DLC 界面待接 | 6h | 宿主已完成 |
-| — | SwarmUI 组件 | 保持"可选组件、默认不装" | — | 维持 |
 
 合计约 **20~25 小时**，可按批次给。
 
