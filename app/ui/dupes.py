@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from ..workers import Task
 from .common import human_size, label, thumb_pixmap
 from ._series_helper import _series_of
+from .fit import fit_dialog
 
 
 class DuplicateDialog(QDialog):
@@ -30,6 +31,7 @@ class DuplicateDialog(QDialog):
         self.resize(1400, 880)
         self._build()
         self.start_scan()
+        fit_dialog(self, 1400, 880)
 
     # ---------------------------------------------------------------- UI
     def _build(self) -> None:

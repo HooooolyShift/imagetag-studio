@@ -12,21 +12,24 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDockWidget, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QSlider,
     QTabWidget, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
-    QDialog, QInputDialog,
+    QDialog,
 )
 
 from ..config import Settings
 from ..library import EngineHub, Library
 from ..store import Store
 from ..workers import Task
-from .common import STYLE, ThumbPool, label, ok_cancel
-from .dialogs import (CategoryManagerDialog, ModelsDialog, PersonDialog, PreviewDialog, SeriesDialog,
-                      SettingsDialog, TagEditDialog, TagManagerDialog, category_combo)
+from .common import STYLE, ThumbPool, label
+from .dialogs import (BulkDeleteTagsDialog, CategoryManagerDialog, ModelsDialog, PersonDialog,
+                      PreviewDialog, SeriesDialog, SettingsDialog, TagEditDialog, TagManagerDialog,
+                      category_combo)
 from .taxonomy import TaxonomyDialog
 from .review import ReviewDialog
 from .dupes import DuplicateDialog
 from .import_dialog import ImportDialog
 from .grid import GridItem, GridModel, GridView
+from .filter_tree import FilterTagTree
+from .fit import fit_window
 
 
 def _cat_order(store) -> list[str]:
@@ -448,6 +451,7 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(STYLE)
         self.resize(1500, 920)
         self._build_ui()
+        fit_window(self, 1500, 920)
         self.refresh_roots()
         self.refresh_tags()
         self.refresh_files()
@@ -570,9 +574,25 @@ class MainWindow(QMainWindow):
         self.search_box.returnPressed.connect(self.refresh_files)
         self.search_box.textChanged.connect(lambda _t: self._schedule_refresh())
         fl.addWidget(self.search_box)
-        self.filter_tree = QTreeWidget()
+        row_sort = QHBoxLayout()
+        row_sort.addWidget(QLabel("标签排序"))
+        self.tag_sort_combo = QComboBox()
+        self.tag_sort_combo.addItem("自动（名称正序）", "auto_asc")
+        self.tag_sort_combo.addItem("自动（名称倒序）", "auto_desc")
+        self.tag_sort_combo.addItem("手动（可拖动标签）", "manual")
+        _mode = str(getattr(self.settings, "tag_sort_mode", "auto_asc") or "auto_asc")
+        _idx = self.tag_sort_combo.findData(_mode)
+        self.tag_sort_combo.setCurrentIndex(_idx if _idx >= 0 else 0)
+        self.tag_sort_combo.setToolTip(
+            "自动排序按显示名（中文优先）；选「手动」后可以直接拖动标签调整顺序，顺序会被记住。")
+        self.tag_sort_combo.currentIndexChanged.connect(self.on_tag_sort_changed)
+        row_sort.addWidget(self.tag_sort_combo, 1)
+        fl.addLayout(row_sort)
+        self.filter_tree = FilterTagTree()
         self.filter_tree.setHeaderHidden(True)
         self.filter_tree.itemChanged.connect(self.on_filter_changed)
+        self.filter_tree.orderChanged.connect(self.on_tag_order_changed)
+        self.filter_tree.set_manual(_mode == "manual")
         fl.addWidget(self.filter_tree, 1)
         row_fold = QHBoxLayout()
         for text, slot in (("全部展开", lambda: self.filter_tree.expandAll()),
@@ -817,6 +837,9 @@ class MainWindow(QMainWindow):
     def refresh_tags(self) -> None:
         self.store.refresh_counts()
         checked = set(self.selected_filter_tags())
+        mode = str(getattr(self.settings, "tag_sort_mode", "auto_asc") or "auto_asc")
+        if hasattr(self, "filter_tree"):
+            self.filter_tree.set_manual(mode == "manual")
         self._loading_tree = True
         self.filter_tree.clear()
         rows = self.store.list_tags(only_used=True)
@@ -829,21 +852,41 @@ class MainWindow(QMainWindow):
                 by_cat.setdefault(cat, []).append(t)
         order = _cat_order(self.store)
         labels = _cat_labels(self.store)
+        from .. import tag_i18n
+
+        def disp(t) -> str:
+            return tag_i18n.display(t["name"], t["zh"] or "")
+
+        manual = mode == "manual"
         for cat in order + [c for c in by_cat if c not in order]:
             items = by_cat.get(cat)
             if not items:
                 continue
+            if mode == "auto_desc":
+                items.sort(key=lambda t: (disp(t).casefold(), str(t["name"])), reverse=True)
+            elif manual:
+                rank = {n: i for i, n in enumerate((self.settings.tag_order or {}).get(cat, []))}
+                items.sort(key=lambda t: ((0, rank[t["name"]]) if t["name"] in rank
+                                          else (1, disp(t).casefold(), str(t["name"]))))
+            else:
+                items.sort(key=lambda t: (disp(t).casefold(), str(t["name"])))
             top = QTreeWidgetItem([f"{labels.get(cat, cat)} ({len(items)})"])
-            top.setFlags(top.flags() & ~Qt.ItemIsUserCheckable)
             top.setData(0, Qt.UserRole, ("cat", cat))
+            if manual:
+                # 分类行不能拖动，但作为子项的放置容器；标签行可拖动
+                top.setFlags(Qt.ItemIsEnabled | Qt.ItemIsDropEnabled)
+            else:
+                top.setFlags(top.flags() & ~Qt.ItemIsUserCheckable)
             self.filter_tree.addTopLevelItem(top)
             for t in items:
-                from .. import tag_i18n
-                label = tag_i18n.display(t["name"], t["zh"] or "")
+                label = disp(t)
                 it = QTreeWidgetItem([f"{label} ({t['count']})"])
                 it.setData(0, Qt.UserRole, ("tag", t["name"]))
                 it.setToolTip(0, t["name"])
-                it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+                flags = it.flags() | Qt.ItemIsUserCheckable
+                if manual:
+                    flags |= Qt.ItemIsDragEnabled | Qt.ItemIsDropEnabled
+                it.setFlags(flags)
                 it.setCheckState(0, Qt.Checked if t["name"] in checked else Qt.Unchecked)
                 if t["category"] == "rating":
                     it.setForeground(0, QColor("#a08bd0"))
@@ -851,6 +894,48 @@ class MainWindow(QMainWindow):
         self._loading_tree = False
         if self.filter_tree.topLevelItemCount() <= 12:
             self.filter_tree.expandAll()
+
+    # ---------- 标签排序 ----------
+    def _snapshot_tag_order(self) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for i in range(self.filter_tree.topLevelItemCount()):
+            top = self.filter_tree.topLevelItem(i)
+            data = top.data(0, Qt.UserRole)
+            if not data or data[0] != "cat":
+                continue
+            names: list[str] = []
+            for j in range(top.childCount()):
+                td = top.child(j).data(0, Qt.UserRole)
+                if td and td[0] == "tag":
+                    names.append(td[1])
+            out[str(data[1])] = names
+        return out
+
+    def on_tag_sort_changed(self, _idx: int = 0) -> None:
+        mode = self.tag_sort_combo.currentData() or "auto_asc"
+        if mode == "manual" and not (self.settings.tag_order or {}):
+            # 第一次切到手动：把当前（自动）顺序快照下来，作为拖动的起点
+            self.settings.tag_order = self._snapshot_tag_order()
+        self.settings.tag_sort_mode = mode
+        try:
+            self.settings.save()
+        except Exception:
+            pass
+        self.refresh_tags()
+
+    def on_tag_order_changed(self) -> None:
+        self.settings.tag_order = self._snapshot_tag_order()
+        self.settings.tag_sort_mode = "manual"
+        try:
+            self.settings.save()
+        except Exception:
+            pass
+        idx = self.tag_sort_combo.findData("manual")
+        if idx >= 0 and self.tag_sort_combo.currentIndex() != idx:
+            self.tag_sort_combo.blockSignals(True)
+            self.tag_sort_combo.setCurrentIndex(idx)
+            self.tag_sort_combo.blockSignals(False)
+        self.status_label.setText("标签顺序已保存")
 
     def _filter_args(self):
         required, any_of = [], []
@@ -1804,39 +1889,31 @@ class MainWindow(QMainWindow):
             f"已审标记 {res['before']['reviewed']}→{res['after']['reviewed']}")
 
     def bulk_delete_tags_ui(self) -> None:
-        """批量删除标签（默认只删索引；可勾选同时从文件名里去掉）。"""
-        from .. import tag_i18n
-        from PySide6.QtWidgets import QInputDialog
-        text, ok = QInputDialog.getText(
-            self, "批量删除标签",
-            "要删除的标签名（多个用空格分隔）：\n\n只删库里的标签与其连线，图片文件不动；\n"
-            "勾选下面两项可以同时把它们从文件名里去掉。")
-        if not ok or not text.strip():
-            return
-        names = tag_i18n.parse_list(text)
-        dlg = QDialog(self)
-        dlg.setWindowTitle("删除选项")
-        lay = QVBoxLayout(dlg)
-        cb_scope = QCheckBox("只处理当前筛选出的图片（不勾=整个库）")
-        cb_scope.setChecked(bool(self.selected_ids()))
-        cb_name = QCheckBox("同时从文件名里去掉这些标签（会重命名文件）")
-        lay.addWidget(cb_scope)
-        lay.addWidget(cb_name)
-        ok_cancel(dlg, lay)
+        """批量删除标签：可视化勾选，可选只解除当前图片关联或全局删除标签定义。"""
+        ids = self.expand_ids(self.selected_ids()) or [
+            self.model.items[i].file_id for i in range(self.model.rowCount())]
+        dlg = BulkDeleteTagsDialog(
+            self.store, ids, self.settings.tag_storage == "filename", self)
         if dlg.exec() != QDialog.Accepted:
             return
-        ids = None
-        if cb_scope.isChecked():
-            ids = self.expand_ids(self.selected_ids()) or [
-                self.model.items[i].file_id for i in range(self.model.rowCount())]
+        names, scope, also = dlg.values()
+        if not names:
+            return
+        file_ids = ids if scope == "files" else None
+        delete_defs = scope == "library"
 
         def job(progress, cancel, item):
-            return self.library.delete_tags_bulk(names, ids, cb_name.isChecked(), progress)
+            return self.library.delete_tags_bulk(
+                names, file_ids, also, progress, delete_defs=delete_defs)
 
         def done(res):
-            QMessageBox.information(self, "批量删除完成",
-                                    f"删除标签 {res['tags']} 个，涉及图片 {res['files']} 张，"
-                                    f"重命名文件 {res['renamed']} 个")
+            if res.get("scope") == "library":
+                msg = (f"已删除标签定义 {res['tags']} 个，涉及图片 {res['files']} 张"
+                       f"，重命名文件 {res['renamed']} 个")
+            else:
+                msg = (f"已从 {res['files']} 张图片上移除标签 {len(names)} 个"
+                       f"（标签定义保留），重命名文件 {res['renamed']} 个")
+            QMessageBox.information(self, "批量删除完成", msg)
             self.refresh_tags()
             self.refresh_files()
 

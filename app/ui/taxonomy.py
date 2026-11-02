@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from .. import categories as cats
 from .common import label, ok_cancel
 from .dialogs import category_combo
+from .fit import fit_dialog
 
 GROUP_FILL = QColor("#2b3d52")
 GROUP_BORDER = QColor("#4a7fc1")
@@ -1185,6 +1186,7 @@ class TaxonomyDialog(QDialog):
         # 打开就"看得全"：等布局完成后自动缩放到能看见全部节点
         from PySide6.QtCore import QTimer
         QTimer.singleShot(60, self.canvas.fit_to_view)
+        fit_dialog(self, 1460, 900)
 
     # ---------------- 左侧「标签管理」标签页（与图谱联动） ----------------
     def _build_tag_tab(self) -> QWidget:

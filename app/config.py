@@ -146,6 +146,8 @@ class Settings:
     wd14_max_tags: int = 40
     wd14_keep_rating: bool = False        # 是否保留分级(rating)标签
     wd14_source_probe: bool = False       # CLI 用（不受 UI 影响）
+    # 自动打标范围：只对勾选的标签类型跑 WD14 / CLIP（空=全部，rating 由分级识别单独控制）
+    auto_tag_categories: list[str] = field(default_factory=lambda: list(TAG_CATEGORIES.keys()))
     # CLIP 零样本（自定义 tag 的核心）
     clip_enabled: bool = True
     clip_model: str = "ViT-B-32"
@@ -202,6 +204,9 @@ class Settings:
     grid_columns_hint: int = 0
     show_auto_tags: bool = True
     confirm_before_write: bool = False
+    # 左侧标签筛选树的排序：auto_asc / auto_desc / manual（manual 时用 tag_order）
+    tag_sort_mode: str = "auto_asc"
+    tag_order: dict[str, list[str]] = field(default_factory=dict)
     show_startup_tip: bool = True          # 启动时是否提示"开始使用"（可勾选不再显示）
     show_model_tip: bool = True            # 启动时是否提示"模型未下载"（可勾选不再提示）
     graph_show_all_tags: bool = False      # 图谱是否画出全部标签（默认只画常用的前 600 个）

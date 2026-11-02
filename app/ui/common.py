@@ -187,6 +187,8 @@ class SeriesOrderList(QListWidget):
         bb.button(QDialogButtonBox.Close).setText("关闭")
         bb.rejected.connect(dlg.reject)
         lay.addWidget(bb)
+        from .fit import fit_dialog
+        fit_dialog(dlg, 900, 700)
         dlg.exec()
 
 

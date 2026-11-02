@@ -66,6 +66,9 @@ def main() -> int:
             return 1
     # 审核界面里补标签的实测
     try:
+        # 干净库首次运行时还没有 clothing 标签，先造一个，否则分类联动的断言必然失败
+        if not store.query("SELECT 1 FROM tags WHERE category='clothing' LIMIT 1"):
+            store.ensure_tag("自检服装标签", "clothing", auto=0)
         rlib = Library(store, settings)
         rdlg = ReviewDialog(rlib, EngineHub(settings), win)
         if rdlg.queue:

@@ -22,6 +22,7 @@ from .. import tag_i18n
 from ..config import SOURCE_LABELS
 from .common import bind_category_filter, fill_tag_combo, label, load_pixmap, thumb_icon
 from .dialogs import ImageCanvas, TagEditDialog, category_combo
+from .fit import fit_dialog
 
 CONFIRMED = QColor("#7ddc7d")
 REJECTED = QColor("#ff8a8a")
@@ -56,6 +57,7 @@ class ReviewDialog(QDialog):
         self._build()
         self._reload_dest()
         self.reload_queue()
+        fit_dialog(self, 1500, 900)
 
     # ------------------------------------------------------------ UI
     def _build(self) -> None:

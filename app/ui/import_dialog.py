@@ -20,6 +20,7 @@ from .. import imaging
 from ..workers import Task
 from .common import ThumbPool, human_size, load_pixmap
 from .dialogs import category_combo
+from .fit import fit_dialog
 
 
 class ImportDialog(QDialog):
@@ -43,6 +44,7 @@ class ImportDialog(QDialog):
         self.setWindowTitle("导入图片到图库")
         self.resize(1360, 860)
         self._build()
+        fit_dialog(self, 1360, 860)
 
     # ---------------------------------------------------------------- UI
     def _build(self) -> None:

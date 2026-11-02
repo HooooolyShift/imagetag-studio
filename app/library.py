@@ -936,30 +936,44 @@ class Library:
 
     # ================================================== 批量删除标签 / 学习包
     def delete_tags_bulk(self, names: Sequence[str], file_ids: Sequence[int] | None = None,
-                         also_filename: bool = False, progress=None) -> dict:
-        """批量删除标签（默认只删索引）。also_filename=True 时顺带把文件名里的标签也去掉。"""
+                         also_filename: bool = False, progress=None,
+                         delete_defs: bool | None = None) -> dict:
+        """批量删除标签。
+
+        delete_defs=True：删掉标签定义（所有图片上的该标签一起消失，图谱连线一并清理）。
+        delete_defs=False：只从 file_ids（不传=所有含该标签的图片）上解除关联，标签定义保留。
+        None（兼容旧调用）：传了 file_ids 就按“只解除关联”，没传才删定义。
+        """
         names = [n for n in names if n]
         if not names:
-            return {"tags": 0, "files": 0, "renamed": 0}
-        if file_ids:
-            ids = [int(i) for i in file_ids]
+            return {"tags": 0, "files": 0, "renamed": 0, "scope": "library" if delete_defs else "files"}
+        given_ids = None if file_ids is None else [int(i) for i in file_ids]
+        if delete_defs is None:
+            delete_defs = given_ids is None
+        ph = ",".join("?" * len(names))
+        all_ids = [int(r["file_id"]) for r in self.store.query(
+            f"SELECT DISTINCT file_id FROM file_tags WHERE tag_id IN (SELECT id FROM tags WHERE name IN ({ph}))",
+            list(names))]
+        if delete_defs:
+            ids = all_ids
+            tags_removed = 0
+            for n in names:
+                tid = self.store.tag_id(n)
+                if tid:
+                    self.store.delete_tag(tid)      # 连 file_tags / 图谱连线一起清理
+                    tags_removed += 1
         else:
-            ph = ",".join("?" * len(names))
-            ids = [int(r["file_id"]) for r in self.store.query(
-                f"SELECT DISTINCT file_id FROM file_tags WHERE tag_id IN (SELECT id FROM tags WHERE name IN ({ph}))",
-                list(names))]
-        for fid in ids:
-            self.store.remove_file_tags(fid, names)
-        for n in names:
-            tid = self.store.tag_id(n)
-            if tid:
-                self.store.delete_tag(tid)      # 连图谱连线一起清理
+            ids = given_ids if given_ids is not None else all_ids
+            tags_removed = 0
+            for fid in ids:
+                self.store.remove_file_tags(fid, names)
         self.store.refresh_counts()
         renamed = 0
         if also_filename and self.settings.tag_storage == "filename" and ids:
             res = self.apply_disk_names(ids, progress)
             renamed = res.get("renamed", 0)
-        return {"tags": len(names), "files": len(ids), "renamed": renamed}
+        return {"tags": tags_removed, "files": len(ids), "renamed": renamed,
+                "scope": "library" if delete_defs else "files"}
 
     # -------------------------------------------------- 学习包（跨库/跨实例合并反馈）
     def export_learning_pack(self, path: Path | str, with_probes: bool = True,
@@ -1897,6 +1911,13 @@ class Library:
         self.rename_series_dir(series_id)
 
     # --------------------------------------------------------------- 自动打标
+    def _auto_tag_allowed(self) -> set[str] | None:
+        """设置里勾选的自动打标类型；None = 不限制（老配置没有这个字段时）。"""
+        cats = getattr(self.settings, "auto_tag_categories", None)
+        if cats is None:
+            return None
+        return {str(c) for c in cats}
+
     def _tag_lookup(self) -> dict[str, tuple[str, str]]:
         """WD14 英文 tag -> (用户标签名, 分类)；用户可用 prompt 指定 WD14 名。"""
         out: dict[str, tuple[str, str]] = {}
@@ -1914,6 +1935,7 @@ class Library:
     def _split_tag_rows(self):
         """把可用于 CLIP 的标签按类型分组，方便套用不同提示词模板。"""
         groups: dict[str, list[tuple[int, str, str]]] = {}
+        allowed = self._auto_tag_allowed()
         for t in self.store.list_tags():
             if not t["auto"]:
                 continue
@@ -1921,6 +1943,8 @@ class Library:
             if t["category"] == "rating" or t["name"].lower() in DISK_TAG_STOPLIST:
                 continue
             cat = t["category"] or "other"
+            if allowed is not None and cat not in allowed:
+                continue
             prompt = (t["prompt"] or "").strip()
             groups.setdefault(cat, []).append((int(t["id"]), t["name"], prompt))
         return groups
@@ -1944,6 +1968,7 @@ class Library:
         idle = perf.sleep_between_batches()
         from .engines.wd14 import guess_category
         lookup = self._tag_lookup()
+        allowed = self._auto_tag_allowed()
         rows = self.store.files_by_ids(file_ids)
         total = max(1, len(rows))
         done = 0
@@ -1968,12 +1993,16 @@ class Library:
                 mapped: list[tuple[str, str, float]] = []
                 for n, s in tags.items():
                     hit = lookup.get(n.lower()) or lookup.get(n.lower().replace("_", " "))
+                    cat = hit[1] if hit else guess_category(n, 0)
+                    # 分级由「分级识别」单独控制，不受自动打标范围影响。
+                    if cat != "rating" and allowed is not None and cat not in allowed:
+                        continue
                     if hit:
                         mapped.append((hit[0], "wd14", s))
                     else:
                         mapped.append((n, "wd14", s))
                         # WD14 自建的标签默认不参与 CLIP（避免把整个英文词表都丢给 CLIP 打分）
-                        self.store.ensure_tag(n, guess_category(n, 0), auto=0)
+                        self.store.ensure_tag(n, cat, auto=0)
                 self.store.add_file_tags(fid, mapped)
                 self.store.execute("UPDATE files SET wd_done=1 WHERE id=?", (fid,))
                 auto = self.store.get_auto_json(fid)

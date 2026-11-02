@@ -8,10 +8,10 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog,
-    QButtonGroup, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+    QButtonGroup, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
     QRadioButton, QScrollArea, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QTabWidget,
-    QVBoxLayout, QWidget,
+    QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 from .. import categories, models as model_lib
@@ -19,6 +19,7 @@ from ..config import CATEGORY_ORDER, SOURCE_LABELS, TAG_CATEGORIES
 from ..engines.wd14 import guess_category
 from ..workers import Task
 from .common import label, load_pixmap, ok_cancel
+from .fit import fit_dialog
 
 
 class CategoryNewDialog(QDialog):
@@ -189,6 +190,7 @@ class CategoryManagerDialog(QDialog):
         row.addWidget(b_close)
         v.addLayout(row)
         self.reload()
+        fit_dialog(self, 900, 620)
 
     def reload(self) -> None:
         self._loading = True
@@ -373,6 +375,7 @@ class TagManagerDialog(QDialog):
         bottom.addWidget(b_close)
         v.addLayout(bottom)
         self.reload()
+        fit_dialog(self, 940, 620)
 
     def reload(self) -> None:
         """只渲染前 N 行（其余靠搜索框定位）。
@@ -712,6 +715,7 @@ class PersonDialog(QDialog):
         bottom.addWidget(b_close)
         v.addLayout(bottom)
         self.reload()
+        fit_dialog(self, 1000, 660)
 
     # ---- 数据 ----
     def reload(self) -> None:
@@ -1093,6 +1097,46 @@ class SettingsDialog(QDialog):
         self.wd_model.setCurrentIndex(idx if idx >= 0 else 0)
         self.wd_model.setToolTip("换更准的模型识别更好但更慢；首次使用需要在「模型管理」里下载（之后离线可用）")
         f2.addRow("WD14 模型", self.wd_model)
+        # 自动打标范围：只给勾选的类型跑 WD14 / CLIP；分级由「分级」页单独控制
+        self.auto_cat_boxes: dict[str, QCheckBox] = {}
+        try:
+            store = getattr(self.parent(), "store", None)
+            cat_rows = (categories.ordered(store) if store is not None else
+                        [{"key": k, "label": v} for k, v in TAG_CATEGORIES.items()])
+            allowed = set(settings.auto_tag_categories or [])
+            default_all = allowed == set(TAG_CATEGORIES)
+            box = QGroupBox("自动打标范围（只给勾选的类型自动打标签）")
+            bv = QVBoxLayout(box)
+            grid = QGridLayout()
+            n = 0
+            for c in cat_rows:
+                key = str(c["key"])
+                if key == "rating":      # 分级由「分级」页的开关控制，避免两处打架
+                    continue
+                cb = QCheckBox(str(c["label"]))
+                cb.setToolTip("取消勾选后，WD14 / CLIP 不会再自动打这个类型的标签；已有标签不受影响。")
+                cb.setChecked(key in allowed or (default_all and key not in TAG_CATEGORIES))
+                grid.addWidget(cb, n // 2, n % 2)
+                self.auto_cat_boxes[key] = cb
+                n += 1
+            bv.addLayout(grid)
+            row_cat = QHBoxLayout()
+            b_all = QPushButton("全选")
+            b_all.clicked.connect(lambda: [cb.setChecked(True) for cb in self.auto_cat_boxes.values()])
+            b_none = QPushButton("全不选")
+            b_none.clicked.connect(lambda: [cb.setChecked(False) for cb in self.auto_cat_boxes.values()])
+            row_cat.addWidget(b_all)
+            row_cat.addWidget(b_none)
+            row_cat.addStretch(1)
+            bv.addLayout(row_cat)
+            note_cat = QLabel("只影响「自动识别」写进来的标签（WD14 / CLIP）；"
+                              "分级在「分级」页单独控制，手动打的标签不受影响。")
+            note_cat.setWordWrap(True)
+            note_cat.setStyleSheet("color:#8f96a3;")
+            bv.addWidget(note_cat)
+            f2.addRow("", box)
+        except Exception:
+            self.auto_cat_boxes = {}
         tabs.addTab(w2, "WD14")
 
         # CLIP
@@ -1184,6 +1228,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(w7, "性能")
 
         ok_cancel(self, v)
+        fit_dialog(self, 680, 720)
 
     def pick_models_dir(self) -> None:
         d = QFileDialog.getExistingDirectory(self, "选择模型目录", self.models_dir.text())
@@ -1202,6 +1247,8 @@ class SettingsDialog(QDialog):
         settings.wd14_max_tags = int(self.wd_max.value())
         settings.wd14_keep_rating = self.wd_rating.isChecked()
         settings.wd14_model = self.wd_model.currentData() or settings.wd14_model
+        if getattr(self, "auto_cat_boxes", None):
+            settings.auto_tag_categories = [k for k, cb in self.auto_cat_boxes.items() if cb.isChecked()]
         settings.clip_enabled = self.clip_enabled.isChecked()
         settings.clip_model = self.clip_model.currentText()
         settings.clip_pretrained = self.clip_pretrained.currentText()
@@ -1234,6 +1281,228 @@ class SettingsDialog(QDialog):
             if rb.isChecked():
                 settings.perf_mode = key
                 break
+
+
+# --------------------------------------------------------------------------- 批量删除标签
+class BulkDeleteTagsDialog(QDialog):
+    """批量删除标签。
+
+    scope="files"   只把选中的标签从「当前筛选出的图片」上摘掉，标签本身和图谱连线保留；
+    scope="library" 直接删标签定义（所有图片上的这个标签一起消失）。
+    """
+
+    def __init__(self, store, current_ids=(), filename_storage=False, parent=None):
+        super().__init__(parent)
+        self.store = store
+        self.current_ids = [int(x) for x in (current_ids or [])]
+        self.filename_storage = bool(filename_storage)
+        self._name_by_tid: dict[int, str] = {}
+        self.setWindowTitle("批量删除标签")
+        self.resize(760, 680)
+
+        v = QVBoxLayout(self)
+        tip = QLabel("勾选要删除的标签。选好后点「删除」，还会再确认一次。")
+        tip.setWordWrap(True)
+        v.addWidget(tip)
+
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("搜索标签（中文 / 英文 / 拼音）…")
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self._filter)
+        v.addWidget(self.search)
+
+        self.tree = QTreeWidget()
+        self.tree.setHeaderHidden(True)
+        self.tree.setRootIsDecorated(True)
+        self.tree.setUniformRowHeights(True)
+        self.tree.setAlternatingRowColors(True)
+        self.tree.setSelectionMode(QAbstractItemView.NoSelection)
+        v.addWidget(self.tree, 1)
+
+        row = QHBoxLayout()
+        b_all = QPushButton("全选")
+        b_all.clicked.connect(lambda: self._check_all(Qt.Checked))
+        b_none = QPushButton("全不选")
+        b_none.clicked.connect(lambda: self._check_all(Qt.Unchecked))
+        b_cur = QPushButton("仅当前筛选图片里的标签")
+        b_cur.clicked.connect(self._check_current)
+        row.addWidget(b_all)
+        row.addWidget(b_none)
+        row.addWidget(b_cur)
+        row.addStretch(1)
+        v.addLayout(row)
+
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        self.status.setStyleSheet("color:#8f96a3;")
+        v.addWidget(self.status)
+
+        scope = QGroupBox("删除方式")
+        sv = QVBoxLayout(scope)
+        n = len(self.current_ids)
+        self.rb_files = QRadioButton(f"只从当前筛选出的 {n} 张图片移除（保留标签定义）")
+        self.rb_files.setToolTip("图片上不再挂这个标签，标签本身、其它图片上的同名标签和图谱连线都保留。")
+        self.rb_lib = QRadioButton("从整个库删除标签定义（所有图片上的该标签都会消失）")
+        self.rb_lib.setToolTip("不可撤销：标签定义、所有图片关联都会一起删掉。")
+        self.rb_group = QButtonGroup(self)
+        self.rb_group.addButton(self.rb_files)
+        self.rb_group.addButton(self.rb_lib)
+        sv.addWidget(self.rb_files)
+        sv.addWidget(self.rb_lib)
+        if n:
+            self.rb_files.setChecked(True)
+        else:
+            self.rb_files.setEnabled(False)
+            self.rb_lib.setChecked(True)
+        v.addWidget(scope)
+
+        self.cb_name = QCheckBox("同时从文件名里去掉这些标签（会重命名磁盘文件）")
+        self.cb_name.setEnabled(self.filename_storage)
+        if not self.filename_storage:
+            self.cb_name.setToolTip("未启用文件名标签，无法从文件名中移除。")
+        v.addWidget(self.cb_name)
+
+        row_btn = QHBoxLayout()
+        row_btn.addStretch(1)
+        b_cancel = QPushButton("取消")
+        b_cancel.clicked.connect(self.reject)
+        b_ok = QPushButton("删除")
+        b_ok.clicked.connect(self.accept)
+        row_btn.addWidget(b_cancel)
+        row_btn.addWidget(b_ok)
+        v.addLayout(row_btn)
+
+        self._build_tree()
+        fit_dialog(self, 760, 680)
+
+    # ---------- 构建/过滤 ----------
+    def _build_tree(self) -> None:
+        from .. import tag_i18n
+        try:
+            rows = categories.ordered(self.store)
+            order = [str(c["key"]) for c in rows]
+            labels = {str(c["key"]): str(c["label"]) for c in rows}
+        except Exception:
+            order = list(TAG_CATEGORIES.keys())
+            labels = dict(TAG_CATEGORIES)
+        tags = self.store.list_tags()
+        by_cat: dict[str, list] = {}
+        for t in tags:
+            by_cat.setdefault(str(t["category"] or "other"), []).append(t)
+
+        def disp(t) -> str:
+            return tag_i18n.display(str(t["name"]), str(t["zh"] or ""))
+
+        for cat in order + [c for c in by_cat if c not in order]:
+            items = by_cat.get(cat) or []
+            if not items:
+                continue
+            items.sort(key=lambda t: (disp(t).casefold(), str(t["name"])))
+            top = QTreeWidgetItem(self.tree)
+            top.setText(0, f"{labels.get(cat, cat)}（{len(items)}）")
+            top.setFlags(Qt.ItemIsEnabled)
+            top.setExpanded(cat in order[:3])
+            for t in items:
+                d = disp(t)
+                name = str(t["name"])
+                it = QTreeWidgetItem(top)
+                it.setText(0, f"{d}  ({int(t['count'])})")
+                it.setToolTip(0, name + (f"  /  {t['zh']}" if t["zh"] else ""))
+                it.setData(0, Qt.UserRole, int(t["id"]))
+                it.setData(0, Qt.UserRole + 1, name)
+                it.setData(0, Qt.UserRole + 2,
+                           (d + " " + name + " " + str(t["zh"] or "")).casefold())
+                it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable)
+                it.setCheckState(0, Qt.Unchecked)
+                self._name_by_tid[int(t["id"])] = name
+
+    def _filter(self, text: str) -> None:
+        q = (text or "").strip().casefold()
+        for i in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(i)
+            any_visible = False
+            for j in range(top.childCount()):
+                ch = top.child(j)
+                ok = (not q) or (q in (ch.data(0, Qt.UserRole + 2) or ""))
+                ch.setHidden(not ok)
+                any_visible = any_visible or ok
+            top.setHidden(not any_visible)
+            if q and any_visible:
+                top.setExpanded(True)
+
+    # ---------- 勾选 ----------
+    def _check_all(self, state) -> None:
+        for i in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(i)
+            for j in range(top.childCount()):
+                ch = top.child(j)
+                if not ch.isHidden():
+                    ch.setCheckState(0, state)
+
+    def _check_current(self) -> None:
+        ids = self.current_ids
+        if not ids:
+            QMessageBox.information(self, "没有当前筛选图片",
+                                    "先在主界面筛选出图片，再回来用这个按钮。")
+            return
+        found: set[int] = set()
+        for k in range(0, len(ids), 800):
+            chunk = ids[k:k + 800]
+            ph = ",".join("?" * len(chunk))
+            try:
+                rows = self.store.query(
+                    f"SELECT DISTINCT tag_id FROM file_tags WHERE file_id IN ({ph})", chunk)
+                found.update(int(r["tag_id"]) for r in rows)
+            except Exception:
+                break
+        for i in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(i)
+            for j in range(top.childCount()):
+                ch = top.child(j)
+                tid = int(ch.data(0, Qt.UserRole))
+                ch.setCheckState(0, Qt.Checked if tid in found else Qt.Unchecked)
+        if found:
+            self.rb_files.setChecked(True)
+        self.status.setText(f"当前筛选的 {len(ids)} 张图片里，共含有 {len(found)} 个标签（已勾选）。")
+
+    def _selected_names(self) -> list[str]:
+        out: list[str] = []
+        for i in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(i)
+            for j in range(top.childCount()):
+                ch = top.child(j)
+                if ch.checkState(0) == Qt.Checked:
+                    tid = int(ch.data(0, Qt.UserRole))
+                    name = self._name_by_tid.get(tid) or str(ch.data(0, Qt.UserRole + 1))
+                    if name and name not in out:
+                        out.append(name)
+        return out
+
+    def values(self) -> tuple[list[str], str, bool]:
+        names = self._selected_names()
+        scope = "files" if self.rb_files.isChecked() else "library"
+        also = bool(self.cb_name.isChecked() and self.cb_name.isEnabled())
+        return names, scope, also
+
+    def accept(self) -> None:
+        names, scope, also = self.values()
+        if not names:
+            QMessageBox.warning(self, "还没选标签", "请至少勾选一个要删除的标签。")
+            return
+        preview = "、".join(names[:10]) + ("…" if len(names) > 10 else "")
+        if scope == "library":
+            msg = (f"将从整个库删除 {len(names)} 个标签定义：\n\n{preview}\n\n"
+                   "所有图片上的这些标签都会一起消失。此操作不可撤销，确定吗？")
+        else:
+            msg = (f"将从当前筛选出的 {len(self.current_ids)} 张图片上移除 {len(names)} 个标签：\n\n"
+                   f"{preview}\n\n标签定义和其它图片上的关联会保留，确定吗？")
+        if also:
+            msg += "\n\n同时会从文件名里去掉这些标签（磁盘文件会被重命名）。"
+        if QMessageBox.question(self, "确认删除", msg,
+                                QMessageBox.Yes | QMessageBox.No,
+                                QMessageBox.No) != QMessageBox.Yes:
+            return
+        super().accept()
 
 
 # --------------------------------------------------------------------------- 预览/框选
@@ -1407,6 +1676,7 @@ class SeriesOrderDialog(QDialog):
             self.findChild(QDialogButtonBox).button(QDialogButtonBox.Ok).setText("保存顺序")
         except Exception:
             pass
+        fit_dialog(self, 820, 620)
 
     def reload(self) -> None:
         self.list.set_files(self.store.series_files(self.series_id))
@@ -1437,6 +1707,7 @@ class SeriesOrderDialog(QDialog):
         bb.button(QDialogButtonBox.Close).setText("关闭")
         bb.rejected.connect(dlg.reject)
         lay.addWidget(bb)
+        fit_dialog(dlg, 900, 700)
         dlg.exec()
 
     def ordered_ids(self) -> list[int]:
@@ -1572,6 +1843,7 @@ class PreviewDialog(QDialog):
         self._idx = self._ids.index(self.file_id) if (self.file_id in self._ids) else -1
         self._sync_nav()
         self.load()
+        fit_dialog(self, 1180, 780)
 
     # ---- 浏览模式：翻页 ----
     def _sync_nav(self) -> None:
@@ -1771,6 +2043,7 @@ class ModelsDialog(QDialog):
         row.addWidget(b_close)
         v.addLayout(row)
         self.reload()
+        fit_dialog(self, 720, 420)
 
     def reload(self) -> None:
         md = self.settings.models_path()
